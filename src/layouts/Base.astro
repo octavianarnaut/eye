@@ -1,0 +1,25 @@
+---
+// Shared page shell. Every page wraps its content in <Base>.
+import '../../eye-animation/eye.css';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+const { title = 'Octavian', description = 'An I for an eye.' } = Astro.props;
+---
+<!doctype html>
+<!-- data-eye is "closed" or "open". The eye script keeps it in sync; CSS uses it for [data-reveal]. -->
+<html lang="en" data-eye="closed">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
