@@ -1,0 +1,67 @@
+/* An I for an Eye: intro styles.
+ * Colors come from two variables that eye.js updates from scroll progress.
+ * The defaults below match the closed state, so there is no flash before JS runs. */
+:root {
+  --eye-bg: #000;
+  --eye-fg: #fff;
+  --eye-p: 0;
+}
+
+html,
+body {
+  background: var(--eye-bg);
+  color: var(--eye-fg);
+}
+
+/* The section is the scroll track; eye.js sets its height from config.scroll.distance. */
+.eye-intro {
+  position: relative;
+  height: 250vh;
+}
+
+.eye-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.eye-mount {
+  width: min(72vw, 86vh);
+  aspect-ratio: 1060 / 840;
+}
+
+.eye-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.eye-svg .eye-stroke {
+  fill: none;
+  stroke: var(--eye-fg);
+}
+
+.eye-svg .eye-pupil {
+  fill: var(--eye-fg);
+}
+
+/* Click trigger */
+.eye-clickable {
+  cursor: pointer;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.eye-clickable:focus {
+  outline: none;
+}
+
+.eye-clickable:focus-visible {
+  outline: 2px solid var(--eye-fg);
+  outline-offset: 8px;
+}

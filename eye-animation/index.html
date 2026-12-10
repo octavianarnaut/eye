@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>An I for an Eye</title>
+  <link rel="stylesheet" href="eye.css">
+  <style>
+    /* Demo page only */
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", sans-serif; }
+    .hint {
+      position: absolute; bottom: 4vh; left: 0; right: 0; text-align: center;
+      font-size: 12px; letter-spacing: .2em; text-transform: uppercase;
+      opacity: calc(1 - var(--eye-p) * 5);
+    }
+    .content { max-width: 720px; margin: 0 auto; padding: 20vh 24px; }
+    .content h1 { font-size: clamp(40px, 8vw, 96px); line-height: 1; margin: 0 0 .4em; font-weight: 600; letter-spacing: -.03em; }
+    .content p { font-size: 20px; max-width: 34em; }
+    .spacer { height: 100vh; }
+  </style>
+</head>
+<body>
+  <section class="eye-intro" id="intro">
+    <div class="eye-stage">
+      <div class="eye-mount" id="eye"></div>
+      <div class="hint">Scroll</div>
+    </div>
+  </section>
+
+  <main class="content">
+    <h1>An I for an eye.</h1>
+    <p>Dot-pupil version. <a href="index-hole.html" style="color:inherit">Hole version</a>. <a href="index-click.html" style="color:inherit">Click version</a>.</p>
+    <p>Placeholder portfolio content. Scroll back up to close the eye.</p>
+    <p>Press <kbd>D</kbd> to show or hide the tuning panel.</p>
+    <div class="spacer"></div>
+  </main>
+
+  <script src="eye.js"></script>
+  <!-- Tuning panel: delete this line in production. -->
+  <script src="tuner.js"></script>
+  <script>
+    const eye = Eye.create({ mount: '#eye', section: '#intro', label: 'An eye opening' });
+    if (window.EyeTuner) EyeTuner.attach(eye);
+  </script>
+</body>
+</html>

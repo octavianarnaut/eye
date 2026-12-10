@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>An I for an Eye</title>
+  <link rel="stylesheet" href="eye.css">
+  <style>
+    /* ---- Demo page layout ---- */
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", sans-serif; }
+    .hint {
+      position: absolute; bottom: 4vh; left: 0; right: 0; text-align: center;
+      font-size: 12px; letter-spacing: .2em; text-transform: uppercase;
+      opacity: calc(1 - var(--eye-p) * 5);
+    }
+    .content { max-width: 720px; margin: 0 auto; padding: 12vh 24px 40vh; }
+    .content h1 { font-size: clamp(40px, 8vw, 96px); line-height: 1; margin: 0 0 .4em; font-weight: 600; letter-spacing: -.03em; }
+    .content h2 { font-size: 28px; margin: 2.5em 0 .4em; font-weight: 600; }
+    .content p { font-size: 20px; max-width: 34em; }
+
+    /* The hero scrolls away normally (eye.css makes .eye-stage sticky for the scroll versions). */
+    #hero { position: relative; }
+
+    /* ---- Logo eye: fixed top-left, shown once the big eye has scrolled away ---- */
+    .eye-logo {
+      position: fixed;
+      top: 16px;
+      left: 20px;
+      z-index: 100;
+      width: 64px;
+      aspect-ratio: 1060 / 840;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity .25s ease, visibility 0s linear .25s;
+    }
+    .eye-logo.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity .25s ease, visibility 0s;
+    }
+    .eye-logo .eye-mount { width: 100%; height: 100%; }
+    .eye-logo .eye-clickable:focus-visible { outline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <!-- Logo eye. visibility:hidden while the big eye is on screen also removes it from tab order. -->
+  <div class="eye-logo" id="eye-logo">
+    <div class="eye-mount" id="eye-small"></div>
+  </div>
+
+  <!-- Centerpiece -->
+  <section class="eye-stage" id="hero">
+    <div class="eye-mount" id="eye-big"></div>
+    <div class="hint">Click the eye</div>
+  </section>
+
+  <main class="content">
+    <h1>An I for an eye.</h1>
+    <p>Placeholder portfolio content. Scroll until the big eye leaves the screen: a small one appears top left. Click either eye to switch between dark and light.</p>
+    <h2>Project one</h2>
+    <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus.</p>
+    <h2>Project two</h2>
+    <p>Donec ullamcorper nulla non metus auctor fringilla. Vestibulum id ligula porta felis euismod semper.</p>
+    <h2>Project three</h2>
+    <p>Maecenas faucibus mollis interdum. Cras mattis consectetur purus sit amet fermentum.</p>
+  </main>
+
+  <script src="eye.js"></script>
+  <!-- Tuning panel: delete this line in production. -->
+  <script src="tuner.js"></script>
+  <script>
+    // Big eye: owns the page colors (--eye-bg / --eye-fg).
+    const big = Eye.create({
+      mount: '#eye-big',
+      trigger: 'click',
+      label: 'An eye',
+      clickLabel: 'Switch between dark and light',
+      config: { pupil: { mode: 'hole' } },
+      onToggle: (open) => (open ? small.open() : small.close()),
+    });
+
+    // Small eye: same live config, never writes colors, mirrors the big one.
+    const small = Eye.create({
+      mount: '#eye-small',
+      trigger: 'click',
+      label: 'An eye',
+      clickLabel: 'Switch between dark and light',
+      configFrom: big,
+      writeColors: false,
+      onToggle: (open) => (open ? big.open() : big.close()),
+    });
+
+    // Show the logo only while the big eye is completely off screen.
+    const logo = document.getElementById('eye-logo');
+    new IntersectionObserver(([entry]) => {
+      logo.classList.toggle('is-visible', !entry.isIntersecting);
+    }).observe(document.getElementById('eye-big'));
+
+    if (window.EyeTuner) EyeTuner.attach(big, { storageKey: 'eye-tuner:final:v1' });
+  </script>
+</body>
+</html>
