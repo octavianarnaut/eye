@@ -1,0 +1,133 @@
+---
+/**
+ * The eye intro: big click-to-toggle eye as the header, plus the small corner eye
+ * that appears once the big one has scrolled off screen.
+ * The eye itself lives in eye-animation/ (eye.js, eye.css, tuner.js). This file only wires it up.
+ *
+ * Props:
+ *   autoOpen  ms after load before the eye opens by itself. 0 = stays closed until clicked.
+ *   hint      small text under the eye; fades out as the eye opens. Empty = none.
+ */
+interface Props {
+  autoOpen?: number;
+  hint?: string;
+}
+const { autoOpen = 900, hint = '' } = Astro.props;
+---
+<div class="eye-logo" id="eye-logo">
+  <div class="eye-mount" id="eye-small"></div>
+</div>
+
+<header class="eye-stage eye-header" id="hero" data-auto-open={autoOpen}>
+  <div class="eye-mount" id="eye-big"></div>
+  {hint && <div class="eye-hint">{hint}</div>}
+</header>
+
+<style is:global>
+  /* The header scrolls away normally (eye.css makes .eye-stage sticky; undo that here). */
+  .eye-header {
+    position: relative;
+  }
+
+  .eye-hint {
+    position: absolute;
+    bottom: 4vh;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    opacity: calc(1 - var(--eye-p) * 5);
+  }
+
+  /* Corner eye: fixed top left, visible only while the big eye is off screen. */
+  .eye-logo {
+    position: fixed;
+    top: 16px;
+    left: 20px;
+    z-index: 100;
+    width: 64px;
+    aspect-ratio: 1060 / 840;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+  }
+  .eye-logo.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.25s ease, visibility 0s;
+  }
+  .eye-logo .eye-mount {
+    width: 100%;
+    height: 100%;
+  }
+  .eye-logo .eye-clickable:focus-visible {
+    outline-offset: 4px;
+  }
+</style>
+
+<script>
+  // eye.js is a plain script that sets window.Eye; importing it runs it once.
+  import '../../eye-animation/eye.js';
+
+  const Eye = (window as any).Eye;
+  const root = document.documentElement;
+
+  // Big eye: owns the page colors (--eye-bg / --eye-fg).
+  const big = Eye.create({
+    mount: '#eye-big',
+    trigger: 'click',
+    label: 'An eye',
+    clickLabel: 'Switch between dark and light',
+    config: { pupil: { mode: 'hole' } },
+    onToggle: (open: boolean) => (open ? small.open() : small.close()),
+  });
+
+  // Small eye: shares the big eye's config, never writes colors, mirrors it.
+  const small = Eye.create({
+    mount: '#eye-small',
+    trigger: 'click',
+    label: 'An eye',
+    clickLabel: 'Switch between dark and light',
+    configFrom: big,
+    writeColors: false,
+    onToggle: (open: boolean) => (open ? big.open() : big.close()),
+  });
+
+  // Show the corner eye only while the big eye is completely off screen.
+  const logo = document.getElementById('eye-logo')!;
+  new IntersectionObserver(([entry]) => {
+    logo.classList.toggle('is-visible', !entry.isIntersecting);
+  }).observe(document.getElementById('eye-big')!);
+
+  // Keep <html data-eye="open|closed"> in sync with the color swap,
+  // so [data-reveal] elements flip at the same moment the page inverts.
+  let eyeState = root.dataset.eye;
+  function syncEyeState() {
+    const next = big.state.inversion >= 0.5 ? 'open' : 'closed';
+    if (next !== eyeState) {
+      eyeState = next;
+      root.dataset.eye = next;
+      document.dispatchEvent(new CustomEvent('eye:change', { detail: { open: next === 'open' } }));
+    }
+    requestAnimationFrame(syncEyeState);
+  }
+  requestAnimationFrame(syncEyeState);
+
+  // Open by itself shortly after load (set autoOpen={0} on <EyeHeader> to disable).
+  const autoOpen = Number(document.getElementById('hero')!.dataset.autoOpen);
+  if (autoOpen > 0) {
+    setTimeout(() => {
+      big.open();
+      small.open();
+    }, autoOpen);
+  }
+
+  // Tuning panel (press D). Only loaded in `npm run dev`, never in the built site.
+  if (import.meta.env.DEV) {
+    import('../../eye-animation/tuner.js').then(() => {
+      (window as any).EyeTuner?.attach(big, { storageKey: 'eye-tuner:site:v1' });
+    });
+  }
+</script>

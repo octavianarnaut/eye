@@ -1,0 +1,19 @@
+{
+  "name": "folio",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "studio": "npm --prefix studio run dev"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "dependencies": {
+    "@sanity/client": "^8.18.0",
+    "astro": "^7.5.0"
+  }
+}
