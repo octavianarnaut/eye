@@ -56,7 +56,7 @@
       amplitude: 1,             // SVG units
     },
     pupil: {
-      mode: 'dot',              // 'dot' = filled pupil inside the ring | 'hole' = the ring's empty center is the pupil
+      mode: 'hole',             // 'dot' = filled pupil inside the ring | 'hole' = the ring's empty center is the pupil
       size: 0.42,               // dot mode: pupil radius as a fraction of the ring's inner radius (0 hides it)
       holeSize: 1,              // hole mode: hole radius relative to the designed one (1 = as drawn in Figma)
       minRingWidth: 12,         // hole mode: the ring never gets thinner than this, SVG units
@@ -72,8 +72,8 @@
       sphereRadius: 420,        // eyeball radius for foreshortening the iris off-center (0 = off)
     },
     click: {                    // only used with trigger: 'click'
-      openDuration: 1400,       // ms from closed to open (the scroll easing curve shapes the lids)
-      closeDuration: 900,       // ms from open to closed
+      openDuration: 250,        // ms from closed to open (the scroll easing curve shapes the lids)
+      closeDuration: 250,       // ms from open to closed
       toggle: true,             // a second click closes the eye again
     },
     motion: {
