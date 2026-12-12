@@ -34,10 +34,17 @@ jobs:
       - run: npm run build
 
       - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          if [ -z "$DEPLOY_SSH_KEY" ]; then echo "::error::DEPLOY_SSH_KEY secret is empty or missing"; exit 1; fi
+          # Strip Windows line endings and make sure the key ends with a newline.
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          head -n1 ~/.ssh/deploy_key
+          # Fingerprint should match the cPanel key github_deploy_folio (SHA256:bx+4W4ky...).
+          ssh-keygen -l -f ~/.ssh/deploy_key || { echo "::error::DEPLOY_SSH_KEY is not a valid private key. Re-copy it from cPanel, including the BEGIN and END lines."; exit 1; }
           ssh-keyscan -p "$DEPLOY_PORT" "$DEPLOY_HOST" >> ~/.ssh/known_hosts
 
       - name: Upload
