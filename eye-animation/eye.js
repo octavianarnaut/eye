@@ -4,7 +4,7 @@
  *
  *   const eye = Eye.create({ mount: '#eye', section: '#intro', config: { ...overrides } });
  *   const eye = Eye.create({ mount: '#eye', trigger: 'click' });   // opens on click instead of scroll
- *   Linked second eye: Eye.create({ mount, trigger: 'click', configFrom: eye, writeColors: false, onToggle })
+ *   Linked second eye: Eye.create({ mount, trigger: 'click', configFrom: eye, motionFrom: eye, writeColors: false, onToggle })
  *
  * Every number that affects motion lives in DEFAULTS below.
  * To bake in a tuned config, paste the JSON copied from the tuner over DEFAULTS
@@ -56,7 +56,7 @@
       amplitude: 1,             // SVG units
     },
     pupil: {
-      mode: 'dot',              // 'dot' = filled pupil inside the ring | 'hole' = the ring's empty center is the pupil
+      mode: 'hole',             // 'dot' = filled pupil inside the ring | 'hole' = the ring's empty center is the pupil
       size: 0.42,               // dot mode: pupil radius as a fraction of the ring's inner radius (0 hides it)
       holeSize: 1,              // hole mode: hole radius relative to the designed one (1 = as drawn in Figma)
       minRingWidth: 12,         // hole mode: the ring never gets thinner than this, SVG units
@@ -72,8 +72,8 @@
       sphereRadius: 420,        // eyeball radius for foreshortening the iris off-center (0 = off)
     },
     click: {                    // only used with trigger: 'click'
-      openDuration: 1400,       // ms from closed to open (the scroll easing curve shapes the lids)
-      closeDuration: 900,       // ms from open to closed
+      openDuration: 250,        // ms from closed to open (the scroll easing curve shapes the lids)
+      closeDuration: 250,       // ms from open to closed
       toggle: true,             // a second click closes the eye again
     },
     motion: {
@@ -260,12 +260,15 @@
     };
 
     // --- State ---
-    const N = {
+    // motionFrom: share another instance's gaze (saccades, drift, tremor, torsion, pupil),
+    // so both eyes look in the same direction at the same moment.
+    const src = opts.motionFrom && opts.motionFrom._motion;
+    const N = src ? src.N : {
       dx1: makeNoise(), dy1: makeNoise(), dx2: makeNoise(), dy2: makeNoise(),
       tx: makeNoise(), ty: makeNoise(), rot: makeNoise(), pupil: makeNoise(),
     };
     const state = { p: 0, eased: 0, lid: 0, inversion: 0, active: 0, reduced: false };
-    const sac = { from: [0, 0], to: [0, 0], pos: [0, 0], start: 0, dur: 0, next: 0 };
+    const sac = src ? src.sac : { from: [0, 0], to: [0, 0], pos: [0, 0], start: 0, dur: 0, next: 0 };
     let time = 0, last = 0, raf = 0, override = null, pSmooth = null, reflex = 0;
     let visible = true, lastVars = {}, sectionH = '';
 
@@ -359,7 +362,7 @@
       const c = config;
       const reduced = c.motion.respectReducedMotion && mq.matches;
       const dt = c.motion.paused ? 0 : dtReal;
-      time += dt;
+      time = src ? src.getTime() : time + dt;
 
       // Section height follows the configured scroll distance.
       if (section) {
@@ -392,7 +395,7 @@
       const active = reduced ? 0 : smoothstep(c.motion.activeFrom, 1, p);
       const amp = active * c.motion.intensity;
 
-      updateSaccade(active > 0.01);
+      if (!src) updateSaccade(active > 0.01); // a linked eye follows its source's saccades
       const lidE = eased;
 
       Object.assign(state, { p, eased, lid: lidE, inversion: inv, active, reduced, time });
@@ -480,6 +483,7 @@
     return {
       config,
       state,
+      _motion: { N, sac, getTime: () => time }, // for motionFrom
       defaults: () => clone(initial),
       /** Force progress (0..1) instead of reading scroll; null releases it. */
       setProgressOverride(v) { override = v == null ? null : clamp(+v); },

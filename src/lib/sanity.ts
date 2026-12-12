@@ -1,13 +1,14 @@
 /**
  * Optional Sanity connection.
  *
- * If PUBLIC_SANITY_PROJECT_ID is empty (no .env yet), `sanity` is null and
- * `fetchSanity` returns the fallback, so the site still builds and runs.
+ * Project 5w89bi5i, dataset production (public, so no token is needed).
+ * If a query fails (offline, wrong ID), `fetchSanity` returns the fallback, so the site still runs.
  * Queries run at build time (and on each request in `npm run dev`).
  */
 import { createClient, type SanityClient } from '@sanity/client';
 
-const projectId = import.meta.env.PUBLIC_SANITY_PROJECT_ID;
+// The project ID is public (it's in every API URL), so it's fine to have it here as a default.
+const projectId = import.meta.env.PUBLIC_SANITY_PROJECT_ID || '5w89bi5i';
 const dataset = import.meta.env.PUBLIC_SANITY_DATASET || 'production';
 const token = import.meta.env.SANITY_API_READ_TOKEN;
 
@@ -16,7 +17,7 @@ export const sanity: SanityClient | null = projectId
       projectId,
       dataset,
       apiVersion: '2026-12-01',
-      useCdn: !token,
+      useCdn: !token && import.meta.env.PROD, // fresh data while developing
       token: token || undefined,
     })
   : null;
@@ -45,4 +46,17 @@ export type Project = {
 
 export const projectsQuery = `*[_type == "project"] | order(year desc, _createdAt desc) {
   _id, title, "slug": slug.current, year, summary
+}`;
+
+// Homepage listing: just title and image for now.
+export type ListedProject = {
+  _id: string;
+  title: string;
+  image?: string;
+};
+
+// Sorted by the "Order" field (lower first), then oldest first.
+// The image URL asks Sanity's free image CDN for a web-sized version.
+export const listingQuery = `*[_type == "project" && defined(title)] | order(coalesce(order, 9999) asc, _createdAt asc) {
+  _id, title, "image": cover.asset->url + "?w=1600&auto=format"
 }`;

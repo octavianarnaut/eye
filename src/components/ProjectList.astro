@@ -1,0 +1,203 @@
+---
+/**
+ * Homepage project listing: one full-width row per project, big title, line between rows.
+ * Hover a row: it grows taller (animated) and the project's image follows the cursor,
+ * trailing slightly, its top-left corner just below-right of the cursor, passing under the titles and lines. No clicking yet.
+ * Touch screens (no hover) just see the plain list.
+ */
+import { projects as dummyProjects } from "../data/projects";
+import { fetchSanity, listingQuery, type ListedProject } from "../lib/sanity";
+
+// Projects come from Sanity. Until there are any there (or if Sanity can't be reached),
+// the dummy list in src/data/projects.ts is shown instead.
+const fromSanity = await fetchSanity<ListedProject[]>(listingQuery, {}, []);
+const projects = fromSanity.length > 0 ? fromSanity : dummyProjects;
+---
+
+<ul class="project-list" id="project-list">
+    {projects.map((p) => (
+        <li class="project-row" data-image={p.image}>
+            <span class="project-title">{p.title}</span>
+            <svg class="project-arrow" viewBox="0 0 146 78" fill="none" aria-hidden="true">
+                <path d="M0 39H141M103 2L141 39L103 76" stroke="currentColor" stroke-width="4.2" />
+            </svg>
+        </li>
+    ))}
+</ul>
+
+<!-- The one floating image, moved around by the script below. -->
+<img class="project-preview" id="project-preview" alt="" aria-hidden="true" />
+
+<style is:global>
+    /* Tweak these. */
+    :root {
+        /* Values from Figma at 1440 wide; they scale down with the window below that. */
+        --row-pad-top: clamp(16px, 3.75vw, 54px); /* normal space above the title */
+        --row-pad-bottom: clamp(14px, 3.333vw, 48px); /* normal space below */
+        --row-grow: clamp(16px, 5vw, 72px); /* extra space added above and below on hover */
+        --row-pad-x: clamp(12px, 3.333vw, 48px);
+        --title-size: clamp(36px, 8.889vw, 128px);
+        --row-duration: 450ms; /* grow/shrink speed */
+        --row-easing: cubic-bezier(0.22, 1, 0.36, 1);
+        --row-line: 6px; /* divider line thickness */
+        --preview-width: 40vw; /* floating image width (height follows the image) */
+        --preview-offset-x: 24px; /* image's top-left corner sits this far right of the cursor */
+        --preview-offset-y: 28px; /* ...and this far below, so the pointer hand stays visible */
+        --arrow-width: clamp(40px, 9.88vw, 142px); /* 142px at 1440, like Figma */
+        --arrow-shift: 16px; /* how far it slides in from the left */
+        --arrow-duration: 250ms;
+        --arrow-in-delay: 250ms; /* arrow starts while the row is still finishing its grow (row takes 450ms) */
+        --arrow-out-delay: 0ms; /* on leave it fades right away while the row shrinks */
+        --preview-lag: 0.25; /* how fast the image catches up, 0-1 (1 = no lag, lower = more lag) */
+    }
+
+    .project-list {
+        position: relative;
+        z-index: 2; /* titles and lines sit above the floating image */
+        list-style: none;
+        padding: 0;
+        margin: 0 var(--page-pad);
+        border-bottom: var(--row-line) solid var(--eye-fg);
+    }
+    .project-row {
+        display: flex;
+        align-items: center;
+        gap: var(--row-pad-x);
+        border-top: var(--row-line) solid var(--eye-fg);
+        padding: var(--row-pad-top) var(--row-pad-x) var(--row-pad-bottom);
+        transition: padding var(--row-duration) var(--row-easing);
+    }
+    .project-title {
+        display: block;
+        flex: 1 1 0;
+        min-width: 0;
+        font-size: var(--title-size);
+        font-weight: 500; /* Onest Medium */
+        line-height: 1.117; /* 143px at 128px */
+        letter-spacing: -0.05em; /* -6.4px at 128px */
+    }
+
+    .project-arrow {
+        flex: none;
+        width: var(--arrow-width);
+        height: auto;
+        opacity: 0;
+        transform: translateX(calc(-1 * var(--arrow-shift)));
+        transition:
+            opacity var(--arrow-duration) ease,
+            transform var(--arrow-duration) var(--row-easing);
+        transition-delay: var(--arrow-out-delay);
+    }
+
+    .project-preview {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1;
+        width: var(--preview-width);
+        height: auto;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 200ms ease;
+        will-change: transform;
+    }
+    .project-preview.is-visible {
+        opacity: 1;
+    }
+
+    @media (hover: hover) {
+        .project-row.is-open {
+            padding-top: calc(var(--row-pad-top) + var(--row-grow));
+            padding-bottom: calc(var(--row-pad-bottom) + var(--row-grow));
+        }
+        .project-row {
+            cursor: pointer;
+        }
+        .project-row.is-open .project-arrow {
+            opacity: 1;
+            transform: none;
+            transition-delay: var(--arrow-in-delay);
+        }
+    }
+</style>
+
+<script>
+    const list = document.getElementById("project-list")!;
+    const preview = document.getElementById("project-preview") as HTMLImageElement;
+    const canHover = window.matchMedia("(hover: hover)").matches;
+
+    if (canHover) {
+        let openRow: HTMLElement | null = null;
+
+        // The image's top-left corner trails slightly behind the cursor, offset down-right.
+        const css = getComputedStyle(document.documentElement);
+        const num = (name: string, fallback: number) => parseFloat(css.getPropertyValue(name)) || fallback;
+        const offX = num("--preview-offset-x", 24);
+        const offY = num("--preview-offset-y", 28);
+        const lag = Math.min(1, Math.max(0.01, num("--preview-lag", 0.25)));
+
+        let mouseX = 0, mouseY = 0; // where the cursor is
+        let imgX = 0, imgY = 0; // where the image is drawn
+        let raf = 0;
+
+        function draw() {
+            preview.style.transform = `translate(${imgX + offX}px, ${imgY + offY}px)`;
+        }
+        function tick() {
+            imgX += (mouseX - imgX) * lag;
+            imgY += (mouseY - imgY) * lag;
+            draw();
+            raf = Math.abs(mouseX - imgX) + Math.abs(mouseY - imgY) > 0.1 ? requestAnimationFrame(tick) : 0;
+        }
+        function moveTo(x: number, y: number) {
+            mouseX = x;
+            mouseY = y;
+            // While hidden, jump straight to the cursor so it doesn't fly in from elsewhere.
+            if (!preview.classList.contains("is-visible")) {
+                imgX = x;
+                imgY = y;
+                draw();
+            } else if (!raf) {
+                raf = requestAnimationFrame(tick);
+            }
+        }
+
+        function open(row: HTMLElement) {
+            if (row === openRow) return;
+            openRow?.classList.remove("is-open");
+            openRow = row;
+            row.classList.add("is-open");
+            const src = row.dataset.image;
+            if (src) {
+                if (preview.getAttribute("src") !== src) preview.src = src;
+                preview.classList.add("is-visible");
+            } else {
+                preview.classList.remove("is-visible");
+            }
+        }
+
+        function closeAll() {
+            openRow?.classList.remove("is-open");
+            openRow = null;
+            preview.classList.remove("is-visible");
+        }
+
+        list.addEventListener("pointermove", (e) => {
+            moveTo(e.clientX, e.clientY);
+            const row = (e.target as HTMLElement).closest<HTMLElement>(".project-row");
+            if (row) open(row);
+        });
+        list.addEventListener("pointerleave", closeAll);
+        // Scrolling with the wheel moves rows under a still cursor; recheck which one it's on.
+        window.addEventListener(
+            "scroll",
+            () => {
+                if (!openRow) return;
+                const el = document.elementFromPoint(mouseX, mouseY);
+                const row = el?.closest<HTMLElement>(".project-row");
+                row && list.contains(row) ? open(row) : closeAll();
+            },
+            { passive: true },
+        );
+    }
+</script>

@@ -1,42 +1,39 @@
 ---
-import Base from '../layouts/Base.astro';
-import EyeHeader from '../components/EyeHeader.astro';
-import { fetchSanity, projectsQuery, type Project } from '../lib/sanity';
+import Base from "../layouts/Base.astro";
+import EyeHeader from "../components/EyeHeader.astro";
+import ProjectList from "../components/ProjectList.astro";
 
-// Empty until Sanity is configured (see .env.example). The page works either way.
-const projects = await fetchSanity<Project[]>(projectsQuery, {}, []);
 ---
+
 <Base>
-  <EyeHeader autoOpen={900} />
+    <EyeHeader autoOpen={900} />
 
-  <main class="content">
-    <p class="intro">
-      My name is Octavian and I am nothing special, really.
-      It has become exhausting to show past work.
-      If you care about the numbers jump to <a href="#cv">my cv</a>.
-    </p>
+    <ProjectList />
 
-    <!-- Example of hidden content: delete or change these. -->
-    <p data-reveal="closed">Close your eyes.</p>
-    <p data-reveal="open">Now you see me.</p>
+    <main class="content">
+        <p class="intro" data-reveal="open">
+            My name is Octavian and I am designer. It has become exhausting to
+            show past work. If you care about the numbers jump to{" "}
+            <a href="#cv">my cv</a>.
+        </p>
 
-    {projects.length > 0 && (
-      <section>
-        <h2>Work</h2>
-        <ul class="projects">
-          {projects.map((p) => (
-            <li>
-              <strong>{p.title}</strong>{p.year && <span> · {p.year}</span>}
-              {p.summary && <p>{p.summary}</p>}
-            </li>
-          ))}
-        </ul>
-      </section>
-    )}
+        <p class="intro" data-reveal="closed">
+            I am a delinquent. I refuse to rebuke the play. It has become
+            exhausting to show past work. If you care about the numbers jump to{" "}
+            <a href="#cv">my cv</a>.
+        </p>
 
-    <section id="cv">
-      <h2>CV</h2>
-      <p>Coming soon.</p>
-    </section>
-  </main>
+        <!-- Example of hidden content: delete or change these. -->
+        <p data-reveal="closed">Close your eyes.</p>
+        <p data-reveal="open">Now you see me.</p>
+
+
+        <section id="cv">
+            <h2>CV</h2>
+            <p>Coming soon.</p>
+        </section>
+
+        <!-- TEMPORARY: extra height so you can scroll the big eye off screen. Delete when there's real content. -->
+        <div style="height: 150vh" aria-hidden="true"></div>
+    </main>
 </Base>

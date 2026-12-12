@@ -1,7 +1,8 @@
 ---
 /**
- * The eye intro: big click-to-toggle eye as the header, plus the small corner eye
- * that appears once the big one has scrolled off screen.
+ * The eye intro: one click-to-toggle eye. At the top of the page it's big and centered.
+ * As you scroll, it shrinks and slides up with the scroll to a small top-center spot and
+ * stays there. Scrolling back up grows it back.
  * The eye itself lives in eye-animation/ (eye.js, eye.css, tuner.js). This file only wires it up.
  *
  * Props:
@@ -9,125 +10,170 @@
  *   hint      small text under the eye; fades out as the eye opens. Empty = none.
  */
 interface Props {
-  autoOpen?: number;
-  hint?: string;
+    autoOpen?: number;
+    hint?: string;
 }
-const { autoOpen = 900, hint = '' } = Astro.props;
+const { autoOpen = 900, hint = "" } = Astro.props;
 ---
-<div class="eye-logo" id="eye-logo">
-  <div class="eye-mount" id="eye-small"></div>
-</div>
 
 <header class="eye-stage eye-header" id="hero" data-auto-open={autoOpen}>
-  <div class="eye-mount" id="eye-big"></div>
-  {hint && <div class="eye-hint">{hint}</div>}
+    <div class="eye-mount eye-float" id="eye-big"></div>
+    {hint && <div class="eye-hint">{hint}</div>}
 </header>
 
 <style is:global>
-  /* The header scrolls away normally (eye.css makes .eye-stage sticky; undo that here). */
-  .eye-header {
-    position: relative;
-  }
+    /* The header scrolls away normally (eye.css makes .eye-stage sticky; undo that here). */
+    .eye-header {
+        position: relative;
+    }
 
-  .eye-hint {
-    position: absolute;
-    bottom: 4vh;
-    left: 0;
-    right: 0;
-    text-align: center;
-    font-size: 12px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    opacity: calc(1 - var(--eye-p) * 5);
-  }
+    .eye-hint {
+        position: absolute;
+        bottom: 4vh;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 12px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        opacity: calc(1 - var(--eye-p) * 5);
+    }
 
-  /* Corner eye: fixed top left, visible only while the big eye is off screen. */
-  .eye-logo {
-    position: fixed;
-    top: 16px;
-    left: 20px;
-    z-index: 100;
-    width: 64px;
-    aspect-ratio: 1060 / 840;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.25s ease, visibility 0s linear 0.25s;
-  }
-  .eye-logo.is-visible {
-    opacity: 1;
-    visibility: visible;
-    transition: opacity 0.25s ease, visibility 0s;
-  }
-  .eye-logo .eye-mount {
-    width: 100%;
-    height: 100%;
-  }
-  .eye-logo .eye-clickable:focus-visible {
-    outline-offset: 4px;
-  }
+    /* The eye floats above the page (fixed). Its size and position follow the scroll:
+       big and centered at the top of the page, shrinking as you scroll down, until it
+       reaches the small top-center spot, where it stays. Scrolling up grows it back.
+       Tweak these: */
+    :root {
+        --dock-width: 65px; /* small eye width (height follows) */
+        --dock-top: 48px; /* small eye distance from the top of the window */
+        --dock-distance: 0.6; /* how far you scroll to fully shrink it, in window heights (0.6 = 60%) */
+    }
+    .eye-float {
+        position: fixed;
+        left: 50%;
+        top: 0;
+        z-index: 100;
+        transform-origin: 50% 0;
+        /* the script sets the transform on every scroll */
+        will-change: transform;
+    }
+
+    /* Negative-space overlap: the eye is drawn white and "difference"-blended with the page.
+       Over the background it shows as the normal ink color (black on light, white on dark);
+       where it crosses text or lines it flips to the opposite color, so it never gets lost.
+       Delete this block to turn the effect off. */
+    .eye-float {
+        mix-blend-mode: difference;
+    }
+    .eye-float .eye-stroke {
+        stroke: #fff;
+    }
+    .eye-float .eye-pupil {
+        fill: #fff;
+    }
 </style>
 
 <script>
-  // eye.js is a plain script that sets window.Eye; importing it runs it once.
-  import '../../eye-animation/eye.js';
+    // eye.js is a plain script that sets window.Eye; importing it runs it once.
+    import "../../eye-animation/eye.js";
 
-  const Eye = (window as any).Eye;
-  const root = document.documentElement;
+    const Eye = (window as any).Eye;
+    const root = document.documentElement;
 
-  // Big eye: owns the page colors (--eye-bg / --eye-fg).
-  const big = Eye.create({
-    mount: '#eye-big',
-    trigger: 'click',
-    label: 'An eye',
-    clickLabel: 'Switch between dark and light',
-    config: { pupil: { mode: 'hole' } },
-    onToggle: (open: boolean) => (open ? small.open() : small.close()),
-  });
+    // Big eye: owns the page colors (--eye-bg / --eye-fg).
+    const big = Eye.create({
+        mount: "#eye-big",
+        trigger: "click",
+        label: "An eye",
+        clickLabel: "Switch between dark and light",
+        config: { pupil: { mode: "hole" } },
+    });
 
-  // Small eye: shares the big eye's config, never writes colors, mirrors it.
-  const small = Eye.create({
-    mount: '#eye-small',
-    trigger: 'click',
-    label: 'An eye',
-    clickLabel: 'Switch between dark and light',
-    configFrom: big,
-    writeColors: false,
-    onToggle: (open: boolean) => (open ? big.open() : big.close()),
-  });
+    // Scroll-linked shrink: progress 0 at the top of the page, 1 after --dock-distance.
+    const eyeEl = document.getElementById("eye-big")!;
+    let dock = { width: 65, top: 48, distance: 0.6 };
+    function readDockSettings() {
+        const cs = getComputedStyle(eyeEl);
+        const num = (name: string, fallback: number) =>
+            parseFloat(cs.getPropertyValue(name)) || fallback;
+        dock = {
+            width: num("--dock-width", 65),
+            top: num("--dock-top", 48),
+            distance: num("--dock-distance", 0.6),
+        };
+    }
+    let dockQueued = false;
+    function updateDock() {
+        dockQueued = false;
+        const vh = window.innerHeight;
+        const t = Math.min(1, Math.max(0, window.scrollY / (dock.distance * vh)));
+        const bigW = eyeEl.offsetWidth;
+        const bigH = eyeEl.offsetHeight;
+        const y = (vh - bigH) / 2 + (dock.top - (vh - bigH) / 2) * t;
+        const scale = 1 + (dock.width / bigW - 1) * t;
+        eyeEl.style.transform = `translate(-50%, ${y}px) scale(${scale})`;
+    }
+    function queueDock() {
+        if (!dockQueued) {
+            dockQueued = true;
+            requestAnimationFrame(updateDock);
+        }
+    }
+    readDockSettings();
+    updateDock();
+    window.addEventListener("scroll", queueDock, { passive: true });
+    window.addEventListener("resize", () => {
+        readDockSettings();
+        queueDock();
+    });
 
-  // Show the corner eye only while the big eye is completely off screen.
-  const logo = document.getElementById('eye-logo')!;
-  new IntersectionObserver(([entry]) => {
-    logo.classList.toggle('is-visible', !entry.isIntersecting);
-  }).observe(document.getElementById('eye-big')!);
-
-  // Keep <html data-eye="open|closed"> in sync with the color swap,
-  // so [data-reveal] elements flip at the same moment the page inverts.
-  let eyeState = root.dataset.eye;
-  function syncEyeState() {
-    const next = big.state.inversion >= 0.5 ? 'open' : 'closed';
-    if (next !== eyeState) {
-      eyeState = next;
-      root.dataset.eye = next;
-      document.dispatchEvent(new CustomEvent('eye:change', { detail: { open: next === 'open' } }));
+    // Keep <html data-eye="open|closed"> in sync with the color swap,
+    // so [data-reveal] elements flip at the same moment the page inverts.
+    let eyeState = root.dataset.eye;
+    function syncEyeState() {
+        const next = big.state.inversion >= 0.5 ? "open" : "closed";
+        if (next !== eyeState) {
+            eyeState = next;
+            root.dataset.eye = next;
+            document.dispatchEvent(
+                new CustomEvent("eye:change", {
+                    detail: { open: next === "open" },
+                }),
+            );
+        }
+        requestAnimationFrame(syncEyeState);
     }
     requestAnimationFrame(syncEyeState);
-  }
-  requestAnimationFrame(syncEyeState);
 
-  // Open by itself shortly after load (set autoOpen={0} on <EyeHeader> to disable).
-  const autoOpen = Number(document.getElementById('hero')!.dataset.autoOpen);
-  if (autoOpen > 0) {
-    setTimeout(() => {
-      big.open();
-      small.open();
-    }, autoOpen);
-  }
+    // Open by itself `autoOpen` ms after the visitor is actually looking at the tab
+    // (set autoOpen={0} on <EyeHeader> to disable). If the page loads in a background
+    // tab, the eye stays closed until the tab is shown, then waits and opens.
+    // Leaving the tab before it opens resets the wait.
+    const autoOpen = Number(document.getElementById("hero")!.dataset.autoOpen);
+    if (autoOpen > 0) {
+        let timer = 0;
+        let done = false;
+        const arm = () => {
+            clearTimeout(timer);
+            if (done || document.visibilityState !== "visible") return;
+            timer = window.setTimeout(() => {
+                done = true;
+                document.removeEventListener("visibilitychange", arm);
+                big.open();
+            }, autoOpen);
+        };
+        document.addEventListener("visibilitychange", arm);
+        arm();
+    }
 
-  // Tuning panel (press D). Only loaded in `npm run dev`, never in the built site.
-  if (import.meta.env.DEV) {
-    import('../../eye-animation/tuner.js').then(() => {
-      (window as any).EyeTuner?.attach(big, { storageKey: 'eye-tuner:site:v1' });
-    });
-  }
+    // Tuning panel (press D). Switched off for now: set TUNER = true to bring it back.
+    // Even when on, it only loads in `npm run dev`, never in the built site.
+    const TUNER = false;
+    if (TUNER && import.meta.env.DEV) {
+        import("../../eye-animation/tuner.js").then(() => {
+            (window as any).EyeTuner?.attach(big, {
+                storageKey: "eye-tuner:site:v1",
+            });
+        });
+    }
 </script>
