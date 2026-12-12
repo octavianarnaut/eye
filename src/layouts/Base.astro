@@ -1,25 +1,29 @@
 ---
 // Shared page shell. Every page wraps its content in <Base>.
-import '../../eye-animation/eye.css';
-import '../styles/global.css';
+import "../../eye-animation/eye.css";
+import "../styles/fonts.css";
+import "../styles/global.css";
 
 interface Props {
-  title?: string;
-  description?: string;
+    title?: string;
+    description?: string;
 }
-const { title = 'Octavian', description = 'An I for an eye.' } = Astro.props;
+const { title = "An eye for an i", description = "An i for an eye." } =
+    Astro.props;
 ---
+
 <!doctype html>
 <!-- data-eye is "closed" or "open". The eye script keeps it in sync; CSS uses it for [data-reveal]. -->
 <html lang="en" data-eye="closed">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={description} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>{title}</title>
-  </head>
-  <body>
-    <slot />
-  </body>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="description" content={description} />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="preload" href="/fonts/onest/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+        <title>{title}</title>
+    </head>
+    <body>
+        <slot />
+    </body>
 </html>

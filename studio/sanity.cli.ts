@@ -2,7 +2,7 @@ import { defineCliConfig } from 'sanity/cli';
 
 export default defineCliConfig({
   api: {
-    projectId: process.env.SANITY_STUDIO_PROJECT_ID || 'missing-project-id',
+    projectId: process.env.SANITY_STUDIO_PROJECT_ID || '5w89bi5i',
     dataset: process.env.SANITY_STUDIO_DATASET || 'production',
   },
 });
