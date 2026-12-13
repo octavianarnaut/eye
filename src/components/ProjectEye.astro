@@ -1,0 +1,79 @@
+---
+/**
+ * The small eye on project pages ("the I" between the visual and the text).
+ * It starts in whatever state the eye was left in on the previous page (open if this is the
+ * first page of the visit) and toggles the page colors on click, like the homepage eye.
+ */
+---
+
+<div class="project-eye" id="project-eye"></div>
+
+<style is:global>
+    /* Pinned to exactly where the homepage eye docks (--dock-* in global.css), and stays there while scrolling. */
+    .project-eye {
+        position: fixed;
+        top: var(--dock-top);
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 100;
+        width: var(--dock-width);
+        aspect-ratio: 1060 / 840;
+        /* Same negative-space trick as the homepage eye: stays visible over images and text. */
+        mix-blend-mode: difference;
+    }
+    .project-eye .eye-stroke {
+        stroke: #fff;
+    }
+</style>
+
+<script>
+    import "../../eye-animation/eye.js";
+
+    const Eye = (window as any).Eye;
+    const root = document.documentElement;
+
+    const savedState = (() => {
+        try {
+            return sessionStorage.getItem("eye-state");
+        } catch {
+            return null;
+        }
+    })();
+
+    const eye = Eye.create({
+        mount: "#project-eye",
+        trigger: "click",
+        label: "An eye",
+        clickLabel: "Switch between dark and light",
+        startOpen: savedState !== "closed",
+        config: { pupil: { mode: "hole" } },
+    });
+
+    // First page of the visit is a project page: remember "open" so the homepage doesn't replay the intro.
+    if (!savedState) {
+        try {
+            sessionStorage.setItem("eye-state", "open");
+        } catch {}
+    }
+
+    // Keep <html data-eye> in sync so [data-reveal] content flips with the colors.
+    let state = root.dataset.eye;
+    function sync() {
+        const next = eye.state.inversion >= 0.5 ? "open" : "closed";
+        if (next !== state) {
+            state = next;
+            root.dataset.eye = next;
+            document.dispatchEvent(new CustomEvent("eye:change", { detail: { open: next === "open" } }));
+        }
+        requestAnimationFrame(sync);
+    }
+    requestAnimationFrame(sync);
+
+    // Back/forward restored from the browser's memory: match the state chosen elsewhere.
+    window.addEventListener("pageshow", (e) => {
+        if (!e.persisted) return;
+        const s = sessionStorage.getItem("eye-state");
+        if (s === "open") eye.open();
+        else if (s === "closed") eye.close();
+    });
+</script>

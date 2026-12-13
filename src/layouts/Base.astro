@@ -7,14 +7,17 @@ import "../styles/global.css";
 interface Props {
     title?: string;
     description?: string;
+    /** Page colors before the eye script runs: "closed" = dark (homepage), "open" = light (project pages). */
+    eye?: "open" | "closed";
 }
-const { title = "An eye for an i", description = "An i for an eye." } =
+const { title = "An eye for an i", description = "An i for an eye.", eye = "closed" } =
     Astro.props;
+const startColors = eye === "open" ? "--eye-bg: #ffffff; --eye-fg: #000000; --eye-p: 1;" : undefined;
 ---
 
 <!doctype html>
 <!-- data-eye is "closed" or "open". The eye script keeps it in sync; CSS uses it for [data-reveal]. -->
-<html lang="en" data-eye="closed">
+<html lang="en" data-eye={eye} style={startColors}>
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -22,6 +25,30 @@ const { title = "An eye for an i", description = "An i for an eye." } =
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="preload" href="/fonts/onest/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
         <title>{title}</title>
+        <!-- Eye state carries across pages for the rest of the visit (this tab).
+             Applied before the page paints, so there's no flash of the wrong colors. -->
+        <script is:inline>
+            (function () {
+                var root = document.documentElement;
+                var saved = null;
+                try { saved = sessionStorage.getItem("eye-state"); } catch (e) {}
+                if (saved === "open" || saved === "closed") {
+                    root.dataset.eye = saved;
+                    if (saved === "open") {
+                        root.style.setProperty("--eye-bg", "#ffffff");
+                        root.style.setProperty("--eye-fg", "#000000");
+                        root.style.setProperty("--eye-p", "1");
+                    } else {
+                        root.style.removeProperty("--eye-bg");
+                        root.style.removeProperty("--eye-fg");
+                        root.style.removeProperty("--eye-p");
+                    }
+                }
+                document.addEventListener("eye:change", function (e) {
+                    try { sessionStorage.setItem("eye-state", e.detail.open ? "open" : "closed"); } catch (err) {}
+                });
+            })();
+        </script>
     </head>
     <body>
         <slot />

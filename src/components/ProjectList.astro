@@ -16,11 +16,26 @@ const projects = fromSanity.length > 0 ? fromSanity : dummyProjects;
 
 <ul class="project-list" id="project-list">
     {projects.map((p) => (
-        <li class="project-row" data-image={p.image}>
-            <span class="project-title">{p.title}</span>
-            <svg class="project-arrow" viewBox="0 0 146 78" fill="none" aria-hidden="true">
-                <path d="M0 39H141M103 2L141 39L103 76" stroke="currentColor" stroke-width="4.2" />
-            </svg>
+        <li>
+            <a
+                class="project-row"
+                href={p.slug ? `/work/${p.slug}/` : undefined}
+                data-image={p.image}
+            >
+                <span class="project-title">{p.title}</span>
+                <svg
+                    class="project-arrow"
+                    viewBox="0 0 146 78"
+                    fill="none"
+                    aria-hidden="true"
+                >
+                    <path
+                        d="M0 39H141M103 2L141 39L103 76"
+                        stroke="currentColor"
+                        stroke-width="6"
+                    />
+                </svg>
+            </a>
         </li>
     ))}
 </ul>
@@ -32,9 +47,17 @@ const projects = fromSanity.length > 0 ? fromSanity : dummyProjects;
     /* Tweak these. */
     :root {
         /* Values from Figma at 1440 wide; they scale down with the window below that. */
-        --row-pad-top: clamp(16px, 3.75vw, 54px); /* normal space above the title */
+        --row-pad-top: clamp(
+            16px,
+            3.75vw,
+            54px
+        ); /* normal space above the title */
         --row-pad-bottom: clamp(14px, 3.333vw, 48px); /* normal space below */
-        --row-grow: clamp(16px, 5vw, 72px); /* extra space added above and below on hover */
+        --row-grow: clamp(
+            16px,
+            5vw,
+            72px
+        ); /* extra space added above and below on hover */
         --row-pad-x: clamp(12px, 3.333vw, 48px);
         --title-size: clamp(36px, 8.889vw, 128px);
         --row-duration: 450ms; /* grow/shrink speed */
@@ -43,7 +66,11 @@ const projects = fromSanity.length > 0 ? fromSanity : dummyProjects;
         --preview-width: 40vw; /* floating image width (height follows the image) */
         --preview-offset-x: 24px; /* image's top-left corner sits this far right of the cursor */
         --preview-offset-y: 28px; /* ...and this far below, so the pointer hand stays visible */
-        --arrow-width: clamp(40px, 9.88vw, 142px); /* 142px at 1440, like Figma */
+        --arrow-width: clamp(
+            40px,
+            9.88vw,
+            142px
+        ); /* 142px at 1440, like Figma */
         --arrow-shift: 16px; /* how far it slides in from the left */
         --arrow-duration: 250ms;
         --arrow-in-delay: 250ms; /* arrow starts while the row is still finishing its grow (row takes 450ms) */
@@ -60,6 +87,8 @@ const projects = fromSanity.length > 0 ? fromSanity : dummyProjects;
         border-bottom: var(--row-line) solid var(--eye-fg);
     }
     .project-row {
+        color: inherit;
+        text-decoration: none;
         display: flex;
         align-items: center;
         gap: var(--row-pad-x);
@@ -123,7 +152,9 @@ const projects = fromSanity.length > 0 ? fromSanity : dummyProjects;
 
 <script>
     const list = document.getElementById("project-list")!;
-    const preview = document.getElementById("project-preview") as HTMLImageElement;
+    const preview = document.getElementById(
+        "project-preview",
+    ) as HTMLImageElement;
     const canHover = window.matchMedia("(hover: hover)").matches;
 
     if (canHover) {
@@ -131,13 +162,16 @@ const projects = fromSanity.length > 0 ? fromSanity : dummyProjects;
 
         // The image's top-left corner trails slightly behind the cursor, offset down-right.
         const css = getComputedStyle(document.documentElement);
-        const num = (name: string, fallback: number) => parseFloat(css.getPropertyValue(name)) || fallback;
+        const num = (name: string, fallback: number) =>
+            parseFloat(css.getPropertyValue(name)) || fallback;
         const offX = num("--preview-offset-x", 24);
         const offY = num("--preview-offset-y", 28);
         const lag = Math.min(1, Math.max(0.01, num("--preview-lag", 0.25)));
 
-        let mouseX = 0, mouseY = 0; // where the cursor is
-        let imgX = 0, imgY = 0; // where the image is drawn
+        let mouseX = 0,
+            mouseY = 0; // where the cursor is
+        let imgX = 0,
+            imgY = 0; // where the image is drawn
         let raf = 0;
 
         function draw() {
@@ -147,7 +181,10 @@ const projects = fromSanity.length > 0 ? fromSanity : dummyProjects;
             imgX += (mouseX - imgX) * lag;
             imgY += (mouseY - imgY) * lag;
             draw();
-            raf = Math.abs(mouseX - imgX) + Math.abs(mouseY - imgY) > 0.1 ? requestAnimationFrame(tick) : 0;
+            raf =
+                Math.abs(mouseX - imgX) + Math.abs(mouseY - imgY) > 0.1
+                    ? requestAnimationFrame(tick)
+                    : 0;
         }
         function moveTo(x: number, y: number) {
             mouseX = x;
@@ -184,7 +221,9 @@ const projects = fromSanity.length > 0 ? fromSanity : dummyProjects;
 
         list.addEventListener("pointermove", (e) => {
             moveTo(e.clientX, e.clientY);
-            const row = (e.target as HTMLElement).closest<HTMLElement>(".project-row");
+            const row = (e.target as HTMLElement).closest<HTMLElement>(
+                ".project-row",
+            );
             if (row) open(row);
         });
         list.addEventListener("pointerleave", closeAll);
