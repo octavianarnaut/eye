@@ -42,12 +42,7 @@ const { autoOpen = 900, hint = "" } = Astro.props;
     /* The eye floats above the page (fixed). Its size and position follow the scroll:
        big and centered at the top of the page, shrinking as you scroll down, until it
        reaches the small top-center spot, where it stays. Scrolling up grows it back.
-       Tweak these: */
-    :root {
-        --dock-width: 65px; /* small eye width (height follows) */
-        --dock-top: 48px; /* small eye distance from the top of the window */
-        --dock-distance: 0.6; /* how far you scroll to fully shrink it, in window heights (0.6 = 60%) */
-    }
+       Tweak --dock-width / --dock-top / --dock-distance in src/styles/global.css. */
     .eye-float {
         position: fixed;
         left: 50%;
@@ -80,8 +75,18 @@ const { autoOpen = 900, hint = "" } = Astro.props;
     const Eye = (window as any).Eye;
     const root = document.documentElement;
 
+    // Eye state saved earlier in this visit (see Base.astro). null = first page of the visit.
+    const savedState = (() => {
+        try {
+            return sessionStorage.getItem("eye-state");
+        } catch {
+            return null;
+        }
+    })();
+
     // Big eye: owns the page colors (--eye-bg / --eye-fg).
     const big = Eye.create({
+        startOpen: savedState === "open",
         mount: "#eye-big",
         trigger: "click",
         label: "An eye",
@@ -149,8 +154,9 @@ const { autoOpen = 900, hint = "" } = Astro.props;
     // (set autoOpen={0} on <EyeHeader> to disable). If the page loads in a background
     // tab, the eye stays closed until the tab is shown, then waits and opens.
     // Leaving the tab before it opens resets the wait.
+    // Only on the first page of a visit: coming back from another page keeps the saved state.
     const autoOpen = Number(document.getElementById("hero")!.dataset.autoOpen);
-    if (autoOpen > 0) {
+    if (autoOpen > 0 && !savedState) {
         let timer = 0;
         let done = false;
         const arm = () => {
@@ -165,6 +171,15 @@ const { autoOpen = 900, hint = "" } = Astro.props;
         document.addEventListener("visibilitychange", arm);
         arm();
     }
+
+    // Back button can restore this page from the browser's memory with an old eye state;
+    // match whatever was chosen on the other page.
+    window.addEventListener("pageshow", (e) => {
+        if (!e.persisted) return;
+        const s = sessionStorage.getItem("eye-state");
+        if (s === "open") big.open();
+        else if (s === "closed") big.close();
+    });
 
     // Tuning panel (press D). Switched off for now: set TUNER = true to bring it back.
     // Even when on, it only loads in `npm run dev`, never in the built site.

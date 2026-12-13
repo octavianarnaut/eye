@@ -52,11 +52,75 @@ export const projectsQuery = `*[_type == "project"] | order(year desc, _createdA
 export type ListedProject = {
   _id: string;
   title: string;
+  slug?: string;
   image?: string;
 };
 
 // Sorted by the "Order" field (lower first), then oldest first.
 // The image URL asks Sanity's free image CDN for a web-sized version.
 export const listingQuery = `*[_type == "project" && defined(title)] | order(coalesce(order, 9999) asc, _createdAt asc) {
-  _id, title, "image": cover.asset->url + "?w=1600&auto=format"
+  _id, title, "slug": slug.current, "image": cover.asset->url + "?w=1600&auto=format"
 }`;
+
+// Project page: everything the page shows, straight from Sanity.
+export type PageMedia = { _key: string; type: 'image' | 'video'; url: string; alt?: string };
+type Caption = { _key: string; children?: { text?: string }[] }[];
+type PageImage = { url: string; alt?: string };
+export type PageBlock =
+  // Portable text captions; the page turns each paragraph into a <p>.
+  | { _key: string; _type: 'mediaBlock'; media?: PageMedia[]; caption?: Caption }
+  | {
+      _key: string;
+      _type: 'carousel';
+      images?: PageImage[];
+      transition?: 'slide' | 'fade';
+      autoplay?: boolean;
+      interval?: number;
+      arrows?: boolean;
+      caption?: Caption;
+    }
+  | { _key: string; _type: 'beforeAfter'; before?: PageImage; after?: PageImage; start?: number; caption?: Caption }
+  | {
+      _key: string;
+      _type: 'marquee';
+      images?: PageImage[];
+      text?: string;
+      direction?: 'ltr' | 'rtl';
+      speed?: number;
+      caption?: Caption;
+    };
+export type ProjectPage = {
+  _id: string;
+  title: string;
+  slug: string;
+  intro?: string;
+  hero?: { image?: string; video?: string };
+  blocks?: PageBlock[];
+};
+
+export const projectPagesQuery = `*[_type == "project" && defined(slug.current)] {
+  _id, title, "slug": slug.current, intro,
+  hero { "image": image.asset->url, "video": video.asset->url },
+  blocks[] {
+    _key, _type, caption,
+    _type == "mediaBlock" => {
+      media[] {
+        _key,
+        "type": select(_type == "video" => "video", "image"),
+        "url": asset->url,
+        alt
+      }
+    },
+    _type == "carousel" => { "images": images[] { "url": asset->url, alt }, transition, autoplay, interval, arrows },
+    _type == "beforeAfter" => {
+      "before": before { "url": asset->url, alt },
+      "after": after { "url": asset->url, alt },
+      start
+    },
+    _type == "marquee" => { "images": images[] { "url": asset->url, alt }, text, direction, speed }
+  }
+}`;
+
+// Sanity's image CDN: ask for a web-sized version (SVGs are left alone).
+export const imageUrl = (url: string, width = 2400) =>
+  url.endsWith('.svg') ? url : `${url}?w=${width}&auto=format`;

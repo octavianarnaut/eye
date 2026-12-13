@@ -15,6 +15,11 @@
   --measure: 34em;  /* max line length for body copy */
   --gutter: 24px;
   --page-pad: 80px; /* side space on every screen size; the page is full width otherwise */
+
+  /* The small eye. Same spot on the homepage (once scrolled) and on project pages. */
+  --dock-width: 65px; /* small eye width (height follows) */
+  --dock-top: 48px; /* small eye distance from the top of the window */
+  --dock-distance: 0.6; /* homepage: how far you scroll to fully shrink it, in window heights (0.6 = 60%) */
 }
 
 body {
@@ -44,7 +49,7 @@ html[data-eye="open"] [data-reveal="closed"] {
  * Page content
  * ------------------------------------------------------------------ */
 .content {
-  padding: 12vh var(--page-pad) 40vh;
+  padding: 12vh var(--page-pad);
 }
 
 .intro {

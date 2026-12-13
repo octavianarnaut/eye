@@ -1,0 +1,198 @@
+---
+/**
+ * Project page: hero visual -> the eye -> one-line intro -> blocks of media with a caption under each.
+ * Content comes from Sanity (Project documents; edit them in the Studio, then Publish).
+ * src/data/projects.ts is no longer used here; it's kept as a reference.
+ * Sizes follow the Figma "Project" page (1440 wide).
+ */
+import Base from "../../layouts/Base.astro";
+import ProjectEye from "../../components/ProjectEye.astro";
+import Carousel from "../../components/blocks/Carousel.astro";
+import BeforeAfter from "../../components/blocks/BeforeAfter.astro";
+import Marquee from "../../components/blocks/Marquee.astro";
+import { fetchSanity, imageUrl, projectPagesQuery, type PageBlock, type ProjectPage } from "../../lib/sanity";
+
+export async function getStaticPaths() {
+    const pages = await fetchSanity<ProjectPage[]>(projectPagesQuery, {}, []);
+    return pages.map((project) => ({ params: { slug: project.slug } }));
+}
+
+// Fetched here (not passed from above) so `npm run dev` shows a published Sanity edit on refresh.
+const { slug } = Astro.params;
+const pages = await fetchSanity<ProjectPage[]>(projectPagesQuery, {}, []);
+const project = pages.find((p) => p.slug === slug) ?? { _id: "", title: slug ?? "", slug: slug ?? "" };
+const hero = project.hero;
+const heroSrc = hero?.video ?? hero?.image;
+const paragraphs = (caption: PageBlock["caption"]) =>
+    (caption ?? []).map((p) => (p.children ?? []).map((c) => c.text ?? "").join("")).filter((t) => t.trim());
+---
+
+<Base title={`${project.title} · An eye for an i`} eye="open">
+    <a class="project-back" href="/" aria-label="Back to all projects">
+        <svg viewBox="0 0 36 20" fill="none" aria-hidden="true">
+            <path d="M36 10H1.5M10.5 1L1.5 10L10.5 19" stroke="currentColor" stroke-width="2" />
+        </svg>
+    </a>
+
+    {heroSrc && (
+        <div class="project-hero" aria-hidden="true">
+            {hero?.video ? (
+                <video src={hero.video} autoplay muted loop playsinline />
+            ) : (
+                <img src={imageUrl(heroSrc)} alt="" />
+            )}
+        </div>
+    )}
+
+    <ProjectEye />
+
+    <main class="project">
+        {project.intro && <p class="project-intro">{project.intro}</p>}
+
+        {(project.blocks ?? []).map((block) => (
+            <section class="project-block">
+                {block._type === "mediaBlock" &&
+                    (block.media ?? []).filter((m) => m.url).map((m) =>
+                        m.type === "video" ? (
+                            <video class="project-media" src={m.url} autoplay muted loop playsinline />
+                        ) : (
+                            <img class="project-media" src={imageUrl(m.url)} alt={m.alt ?? ""} loading="lazy" />
+                        ),
+                    )}
+                {block._type === "carousel" && (block.images ?? []).some((i) => i.url) && (
+                    <Carousel
+                        images={(block.images ?? []).filter((i) => i.url)}
+                        transition={block.transition}
+                        autoplay={block.autoplay}
+                        interval={block.interval}
+                        arrows={block.arrows}
+                    />
+                )}
+                {block._type === "beforeAfter" && block.before?.url && block.after?.url && (
+                    <BeforeAfter before={block.before} after={block.after} start={block.start} />
+                )}
+                {block._type === "marquee" && (
+                    <Marquee
+                        images={(block.images ?? []).filter((i) => i.url)}
+                        text={block.text}
+                        direction={block.direction}
+                        speed={block.speed}
+                    />
+                )}
+                {paragraphs(block.caption).length > 0 && (
+                    <div class="project-caption">
+                        {paragraphs(block.caption).map((para) => <p>{para}</p>)}
+                    </div>
+                )}
+            </section>
+        ))}
+    </main>
+</Base>
+
+<script>
+    // Back arrow: if you came from this site, step back in history instead of loading "/" fresh,
+    // so the browser returns you to the same scroll position in the listing.
+    const back = document.querySelector<HTMLAnchorElement>(".project-back");
+    back?.addEventListener("click", (e) => {
+        const ref = document.referrer ? new URL(document.referrer) : null;
+        if (ref && ref.origin === location.origin && history.length > 1) {
+            e.preventDefault();
+            history.back();
+        }
+    });
+</script>
+
+<style is:global>
+    /* Tweak these. Pixel values are from the Figma page at 1440 wide. */
+    :root {
+        --project-gap: 160px; /* between eye, intro and each block */
+        --project-intro-size: clamp(24px, 2.5vw, 36px); /* Figma: 40px; lowered a bit */
+        --project-caption-size: 14px;
+        --project-caption-width: 640px;
+        --project-radius: 30px;
+    }
+
+    /* Back arrow, top left (Figma: 36 x 20, 2px stroke, 36px in from the page edge, 13px below the eye top). Stays put while scrolling. */
+    .project-back {
+        position: fixed;
+        top: calc(var(--dock-top) + 13px); /* lines up with the small eye */
+        left: calc(var(--page-pad) + 36px);
+        z-index: 10;
+        color: inherit;
+        line-height: 0;
+    }
+    .project-back svg {
+        width: 36px;
+        height: 20px;
+        transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .project-back:hover svg {
+        transform: translateX(-4px); /* subtle nudge left on hover */
+    }
+
+    /* Hero visual: a background layer at the top of the page. It takes no space,
+       so it never moves the eye or the text; everything sits on top of it. */
+    .project-hero {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        z-index: 0;
+        pointer-events: none;
+    }
+    .project-hero > * {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+
+    .project {
+        position: relative;
+        z-index: 1;
+        /* Starts below the eye (which is pinned at the top, see ProjectEye.astro). */
+        padding: calc(var(--dock-top) + var(--dock-width) * 840 / 1060 + var(--project-gap)) var(--page-pad) var(--project-gap);
+    }
+
+    .project-intro {
+        max-width: 600px;
+        margin: 0 auto var(--project-gap);
+        text-align: center;
+        font-size: var(--project-intro-size);
+        line-height: 1.25;
+        letter-spacing: -0.03em;
+    }
+
+    .project-block {
+        display: flex;
+        flex-direction: column;
+        gap: 48px;
+        margin-bottom: var(--project-gap);
+    }
+    .project-media,
+    .media-missing {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: var(--project-radius);
+    }
+    .media-missing {
+        aspect-ratio: 16 / 9;
+        display: grid;
+        place-items: center;
+        font-size: 14px;
+        background: color-mix(in srgb, var(--eye-fg) 8%, transparent);
+    }
+
+    .project-caption {
+        max-width: var(--project-caption-width);
+        font-size: var(--project-caption-size);
+        line-height: normal;
+    }
+    .project-caption p {
+        margin: 0 0 1.2em;
+        white-space: pre-line; /* keeps single line breaks from the caption */
+    }
+    .project-caption p:last-child {
+        margin-bottom: 0;
+    }
+</style>

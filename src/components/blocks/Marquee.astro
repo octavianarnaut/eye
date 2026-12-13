@@ -1,0 +1,97 @@
+---
+/**
+ * Marquee block (ported from verytheory.com): an endless strip of images or of a repeated word.
+ * Speed is in pixels per second, like Semplice's setting.
+ */
+import { imageUrl } from "../../lib/sanity";
+
+interface Props {
+    images?: { url: string; alt?: string }[];
+    text?: string;
+    direction?: "ltr" | "rtl";
+    speed?: number;
+}
+const { images = [], text, direction = "ltr", speed = 60 } = Astro.props;
+const copies = text ? 12 : 4;
+---
+
+<div class="marquee" data-direction={direction} data-speed={speed} aria-hidden={text ? undefined : "true"}>
+    {text && <span class="sr-only">{text}</span>}
+    <div class="marquee-track">
+        {[0, 1].map(() => (
+            <div class="marquee-group" aria-hidden="true">
+                {Array.from({ length: copies }).map(() =>
+                    text ? (
+                        <span class="marquee-text">{text}</span>
+                    ) : (
+                        images.map((img) => <img src={imageUrl(img.url, 1600)} alt="" loading="lazy" />)
+                    ),
+                )}
+            </div>
+        ))}
+    </div>
+</div>
+
+<script>
+    // Set the loop duration from the strip's width so the speed stays in px/s.
+    const size = () => {
+        for (const root of document.querySelectorAll<HTMLElement>(".marquee")) {
+            const group = root.querySelector<HTMLElement>(".marquee-group");
+            const speed = Number(root.dataset.speed) || 60;
+            if (group) root.style.setProperty("--duration", `${group.offsetWidth / speed}s`);
+        }
+    };
+    size();
+    addEventListener("load", size);
+    addEventListener("resize", size);
+</script>
+
+<style>
+    .marquee {
+        overflow: hidden;
+        /* Full bleed: escape the page padding. */
+        margin-inline: calc(var(--page-pad) * -1);
+    }
+    .marquee-track {
+        display: flex;
+        width: max-content;
+        animation: marquee var(--duration, 30s) linear infinite;
+    }
+    [data-direction="ltr"] .marquee-track {
+        animation-direction: reverse;
+    }
+    .marquee-group {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
+    .marquee-group img {
+        display: block;
+        height: clamp(200px, 30vw, 480px);
+        width: auto;
+    }
+    .marquee-text {
+        padding-right: 0.3em;
+        font-size: clamp(64px, 12vw, 200px);
+        line-height: 1;
+        letter-spacing: -0.04em;
+        white-space: nowrap;
+    }
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    @keyframes marquee {
+        to {
+            transform: translateX(-50%);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .marquee-track {
+            animation: none;
+        }
+    }
+</style>
