@@ -47,6 +47,12 @@
         clickLabel: "Switch between dark and light",
         startOpen: savedState !== "closed",
         config: { pupil: { mode: "hole" } },
+        // Save the choice the moment it's clicked, so a quick Back doesn't miss it.
+        onToggle: (open: boolean) => {
+            try {
+                sessionStorage.setItem("eye-state", open ? "open" : "closed");
+            } catch {}
+        },
     });
 
     // First page of the visit is a project page: remember "open" so the homepage doesn't replay the intro.
@@ -73,7 +79,7 @@
     window.addEventListener("pageshow", (e) => {
         if (!e.persisted) return;
         const s = sessionStorage.getItem("eye-state");
-        if (s === "open") eye.open();
-        else if (s === "closed") eye.close();
+        if (s === "open") eye.open(true);
+        else if (s === "closed") eye.close(true);
     });
 </script>

@@ -490,9 +490,9 @@
       /** Merge a (partial) config into the live config. */
       applyConfig(obj) { deepAssign(config, obj); },
       resetConfig() { deepAssign(config, clone(initial)); },
-      /** Click mode: animate open / closed. */
-      open() { setOpen(true); },
-      close() { setOpen(false); },
+      /** Click mode: animate open / closed. Pass true to jump there with no animation. */
+      open(instant) { setOpen(true); if (instant) { clickP = clickTarget; pSmooth = null; } },
+      close(instant) { setOpen(false); if (instant) { clickP = clickTarget; pSmooth = null; } },
       toggle() { setOpen(clickTarget === 0); },
       isOpen: () => clickTarget === 1,
       /** Turn writing of --eye-bg / --eye-fg / --eye-p on or off at runtime. */
