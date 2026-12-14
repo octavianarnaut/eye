@@ -32,13 +32,8 @@
     const Eye = (window as any).Eye;
     const root = document.documentElement;
 
-    const savedState = (() => {
-        try {
-            return sessionStorage.getItem("eye-state");
-        } catch {
-            return null;
-        }
-    })();
+    const eyeState = (window as any).eyeState;
+    const savedState = eyeState.get();
 
     const eye = Eye.create({
         mount: "#project-eye",
@@ -48,19 +43,11 @@
         startOpen: savedState !== "closed",
         config: { pupil: { mode: "hole" } },
         // Save the choice the moment it's clicked, so a quick Back doesn't miss it.
-        onToggle: (open: boolean) => {
-            try {
-                sessionStorage.setItem("eye-state", open ? "open" : "closed");
-            } catch {}
-        },
+        onToggle: (open: boolean) => eyeState.set(open ? "open" : "closed"),
     });
 
     // First page of the visit is a project page: remember "open" so the homepage doesn't replay the intro.
-    if (!savedState) {
-        try {
-            sessionStorage.setItem("eye-state", "open");
-        } catch {}
-    }
+    if (!savedState) eyeState.set("open");
 
     // Keep <html data-eye> in sync so [data-reveal] content flips with the colors.
     let state = root.dataset.eye;
@@ -76,9 +63,5 @@
     requestAnimationFrame(sync);
 
     // Back/forward restored from the browser's memory: match the state chosen elsewhere.
-    window.addEventListener("pageshow", () => {
-        const s = sessionStorage.getItem("eye-state");
-        if (s === "open") eye.open(true);
-        else if (s === "closed") eye.close(true);
-    });
+    eyeState.on((s: string, instant: boolean) => (s === "open" ? eye.open(instant) : eye.close(instant)));
 </script>

@@ -25,17 +25,21 @@ const startColors = eye === "open" ? "--eye-bg: #ffffff; --eye-fg: #000000; --ey
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="preload" href="/fonts/onest/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
         <title>{title}</title>
-        <!-- Eye state carries across pages for the rest of the visit (this tab).
-             Applied before the page paints, so there's no flash of the wrong colors. -->
+        <!-- The one place that owns the eye state ("open" | "closed"), shared by every page,
+             tab and window of the site. Applied before the page paints, so there's no flash.
+             Eyes on a page read and write it through window.eyeState and follow it via eyeState.on(). -->
         <script is:inline>
             (function () {
+                var KEY = "eye-state";
                 var root = document.documentElement;
-                function apply() {
-                    var saved = null;
-                    try { saved = sessionStorage.getItem("eye-state"); } catch (e) {}
-                    if (saved !== "open" && saved !== "closed") return;
-                    root.dataset.eye = saved;
-                    if (saved === "open") {
+                var listeners = [];
+                function read() {
+                    try { var s = localStorage.getItem(KEY); return s === "open" || s === "closed" ? s : null; } catch (e) { return null; }
+                }
+                function paint(s) {
+                    if (!s) return;
+                    root.dataset.eye = s;
+                    if (s === "open") {
                         root.style.setProperty("--eye-bg", "#ffffff");
                         root.style.setProperty("--eye-fg", "#000000");
                         root.style.setProperty("--eye-p", "1");
@@ -45,18 +49,28 @@ const startColors = eye === "open" ? "--eye-bg: #ffffff; --eye-fg: #000000; --ey
                         root.style.removeProperty("--eye-p");
                     }
                 }
-                // A refresh starts the visit over: forget the state so the homepage intro plays again.
+                function tell(s, instant) {
+                    if (!s) return;
+                    for (var i = 0; i < listeners.length; i++) listeners[i](s, instant);
+                }
+                // A refresh, or arriving from outside the site, starts over: the homepage intro plays again.
                 try {
                     var nav = performance.getEntriesByType("navigation")[0];
-                    if (nav && nav.type === "reload") sessionStorage.removeItem("eye-state");
+                    var fromSite = document.referrer && new URL(document.referrer).origin === location.origin;
+                    if (nav && (nav.type === "reload" || (nav.type === "navigate" && !fromSite))) localStorage.removeItem(KEY);
                 } catch (e) {}
-                apply();
-                // Back/forward can restore a page from the browser's memory as it was left:
-                // re-apply the state chosen since, before it shows.
-                window.addEventListener("pageshow", function () { apply(); });
-                document.addEventListener("eye:change", function (e) {
-                    try { sessionStorage.setItem("eye-state", e.detail.open ? "open" : "closed"); } catch (err) {}
-                });
+                paint(read());
+                window.eyeState = {
+                    get: read,
+                    set: function (s) { try { localStorage.setItem(KEY, s); } catch (e) {} },
+                    /** fn(state, instant) runs whenever the state changes somewhere else. */
+                    on: function (fn) { listeners.push(fn); },
+                };
+                // Back/forward can show a page as it was left: jump to the current state before it shows.
+                window.addEventListener("pageshow", function () { var s = read(); paint(s); tell(s, true); });
+                // Changed in another tab or window: follow it there too.
+                window.addEventListener("storage", function (e) { if (e.key === KEY) tell(read(), false); });
+                document.addEventListener("eye:change", function (e) { window.eyeState.set(e.detail.open ? "open" : "closed"); });
             })();
         </script>
     </head>
