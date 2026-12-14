@@ -76,13 +76,8 @@ const { autoOpen = 900, hint = "" } = Astro.props;
     const root = document.documentElement;
 
     // Eye state saved earlier in this visit (see Base.astro). null = first page of the visit.
-    const savedState = (() => {
-        try {
-            return sessionStorage.getItem("eye-state");
-        } catch {
-            return null;
-        }
-    })();
+    const eyeState = (window as any).eyeState;
+    const savedState = eyeState.get();
 
     // Big eye: owns the page colors (--eye-bg / --eye-fg).
     const big = Eye.create({
@@ -93,11 +88,7 @@ const { autoOpen = 900, hint = "" } = Astro.props;
         clickLabel: "Switch between dark and light",
         config: { pupil: { mode: "hole" } },
         // Save the choice the moment it's clicked, so a quick Back doesn't miss it.
-        onToggle: (open: boolean) => {
-            try {
-                sessionStorage.setItem("eye-state", open ? "open" : "closed");
-            } catch {}
-        },
+        onToggle: (open: boolean) => eyeState.set(open ? "open" : "closed"),
     });
 
     // Scroll-linked shrink: progress 0 at the top of the page, 1 after --dock-distance.
@@ -140,11 +131,11 @@ const { autoOpen = 900, hint = "" } = Astro.props;
 
     // Keep <html data-eye="open|closed"> in sync with the color swap,
     // so [data-reveal] elements flip at the same moment the page inverts.
-    let eyeState = root.dataset.eye;
+    let shownState = root.dataset.eye;
     function syncEyeState() {
         const next = big.state.inversion >= 0.5 ? "open" : "closed";
-        if (next !== eyeState) {
-            eyeState = next;
+        if (next !== shownState) {
+            shownState = next;
             root.dataset.eye = next;
             document.dispatchEvent(
                 new CustomEvent("eye:change", {
@@ -180,11 +171,7 @@ const { autoOpen = 900, hint = "" } = Astro.props;
 
     // Back button can restore this page from the browser's memory with an old eye state;
     // match whatever was chosen on the other page.
-    window.addEventListener("pageshow", () => {
-        const s = sessionStorage.getItem("eye-state");
-        if (s === "open") big.open(true);
-        else if (s === "closed") big.close(true);
-    });
+    eyeState.on((s: string, instant: boolean) => (s === "open" ? big.open(instant) : big.close(instant)));
 
     // Tuning panel (press D). Switched off for now: set TUNER = true to bring it back.
     // Even when on, it only loads in `npm run dev`, never in the built site.
