@@ -30,9 +30,10 @@ const startColors = eye === "open" ? "--eye-bg: #ffffff; --eye-fg: #000000; --ey
         <script is:inline>
             (function () {
                 var root = document.documentElement;
-                var saved = null;
-                try { saved = sessionStorage.getItem("eye-state"); } catch (e) {}
-                if (saved === "open" || saved === "closed") {
+                function apply() {
+                    var saved = null;
+                    try { saved = sessionStorage.getItem("eye-state"); } catch (e) {}
+                    if (saved !== "open" && saved !== "closed") return;
                     root.dataset.eye = saved;
                     if (saved === "open") {
                         root.style.setProperty("--eye-bg", "#ffffff");
@@ -44,6 +45,10 @@ const startColors = eye === "open" ? "--eye-bg: #ffffff; --eye-fg: #000000; --ey
                         root.style.removeProperty("--eye-p");
                     }
                 }
+                apply();
+                // Back/forward can restore a page from the browser's memory as it was left:
+                // re-apply the state chosen since, before it shows.
+                window.addEventListener("pageshow", function (e) { if (e.persisted) apply(); });
                 document.addEventListener("eye:change", function (e) {
                     try { sessionStorage.setItem("eye-state", e.detail.open ? "open" : "closed"); } catch (err) {}
                 });
