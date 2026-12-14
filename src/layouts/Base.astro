@@ -45,10 +45,15 @@ const startColors = eye === "open" ? "--eye-bg: #ffffff; --eye-fg: #000000; --ey
                         root.style.removeProperty("--eye-p");
                     }
                 }
+                // A refresh starts the visit over: forget the state so the homepage intro plays again.
+                try {
+                    var nav = performance.getEntriesByType("navigation")[0];
+                    if (nav && nav.type === "reload") sessionStorage.removeItem("eye-state");
+                } catch (e) {}
                 apply();
                 // Back/forward can restore a page from the browser's memory as it was left:
                 // re-apply the state chosen since, before it shows.
-                window.addEventListener("pageshow", function (e) { if (e.persisted) apply(); });
+                window.addEventListener("pageshow", function () { apply(); });
                 document.addEventListener("eye:change", function (e) {
                     try { sessionStorage.setItem("eye-state", e.detail.open ? "open" : "closed"); } catch (err) {}
                 });

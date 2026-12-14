@@ -180,8 +180,7 @@ const { autoOpen = 900, hint = "" } = Astro.props;
 
     // Back button can restore this page from the browser's memory with an old eye state;
     // match whatever was chosen on the other page.
-    window.addEventListener("pageshow", (e) => {
-        if (!e.persisted) return;
+    window.addEventListener("pageshow", () => {
         const s = sessionStorage.getItem("eye-state");
         if (s === "open") big.open(true);
         else if (s === "closed") big.close(true);

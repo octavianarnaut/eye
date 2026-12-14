@@ -76,8 +76,7 @@
     requestAnimationFrame(sync);
 
     // Back/forward restored from the browser's memory: match the state chosen elsewhere.
-    window.addEventListener("pageshow", (e) => {
-        if (!e.persisted) return;
+    window.addEventListener("pageshow", () => {
         const s = sessionStorage.getItem("eye-state");
         if (s === "open") eye.open(true);
         else if (s === "closed") eye.close(true);
