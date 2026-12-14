@@ -92,12 +92,6 @@ const { autoOpen = 900, hint = "" } = Astro.props;
         label: "An eye",
         clickLabel: "Switch between dark and light",
         config: { pupil: { mode: "hole" } },
-        // Save the choice the moment it's clicked, so a quick Back doesn't miss it.
-        onToggle: (open: boolean) => {
-            try {
-                sessionStorage.setItem("eye-state", open ? "open" : "closed");
-            } catch {}
-        },
     });
 
     // Scroll-linked shrink: progress 0 at the top of the page, 1 after --dock-distance.
@@ -183,8 +177,8 @@ const { autoOpen = 900, hint = "" } = Astro.props;
     window.addEventListener("pageshow", (e) => {
         if (!e.persisted) return;
         const s = sessionStorage.getItem("eye-state");
-        if (s === "open") big.open(true);
-        else if (s === "closed") big.close(true);
+        if (s === "open") big.open();
+        else if (s === "closed") big.close();
     });
 
     // Tuning panel (press D). Switched off for now: set TUNER = true to bring it back.
